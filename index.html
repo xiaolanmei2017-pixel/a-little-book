@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>A little book for you</title>
+<style>
+body{margin:0}
+main{min-height:100vh;min-height:100svh;display:grid;place-content:center;justify-items:center;background:linear-gradient(148deg,#c1ddfe,#fff9f1 66%,#ffe9df);color:#1b3964;text-align:center;font:italic 1.3em/1.5 Georgia,serif}
+p{max-width:22em;margin:1.2rem}
+svg{width:88px;filter:drop-shadow(0 5px 6px #25467218)}
+button{border-radius:24px;border:0;background:#1b3964;color:#fff9f1;font:1rem Georgia;padding:.7rem 1.5rem}
+</style></head>
+<body><main>
+<svg viewBox="0 0 96 77" fill="none" aria-hidden="true"><path d="M5 24Q27 17 48 28Q69 17 91 24L95 68Q73 63 48 74Q23 63 1 68Z" fill="#1b3964"/><path d="M7 19Q29 14 48 26Q67 14 89 19L92 63Q70 59 48 70Q26 59 4 63Z" fill="#fff9ed"/><path d="M48 27V69" stroke="#ead4b6" stroke-width="2"/><path d="M48 22Q27 7 39 2Q44 0 48 6Q52 0 57 2Q69 7 48 22" fill="#e55040"/></svg>
+<p id="status" role="status">Opening the book…</p>
+<button hidden onclick="location.reload()">Try again</button>
+</main><script>
+(async()=>{
+ const note=document.querySelector('#status')
+ const token=location.hash.slice(1)
+ if(!/^[a-zA-Z0-9_-]{43}$/.test(token)){
+  note.textContent='Please open the complete link you received, including everything after the #.'
+  return
+ }
+ try{
+  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),v=>v.charCodeAt(0)),'AES-GCM',false,['decrypt'])
+  const get=async name=>{
+   const response=await fetch(name,{credentials:'omit',referrerPolicy:'no-referrer'})
+   if(!response.ok)throw Error('Missing file')
+   const bytes=new Uint8Array(await response.arrayBuffer())
+   return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,bytes.subarray(12))
+  }
+  const html=new TextDecoder().decode(await get('book.dat'))
+  const page=new DOMParser().parseFromString(html,'text/html')
+  const scripts=Array.from(page.querySelectorAll('script'),s=>s.textContent)
+  page.querySelectorAll('script').forEach(s=>s.remove())
+  window.readPlate=get
+  document.head.replaceChildren(...page.head.childNodes)
+  document.body.replaceChildren(...page.body.childNodes)
+  for(const code of scripts){
+   const s=document.createElement('script');s.textContent=code;document.body.appendChild(s)
+  }
+ }catch(e){
+  note.textContent=e.name==='OperationError'?'This link could not open the book. Please check the full link.':'Please check your connection and open the complete link in Safari or Chrome.'
+  document.querySelector('button[hidden]')?.removeAttribute('hidden')
+ }
+})()
+</script></body></html>
